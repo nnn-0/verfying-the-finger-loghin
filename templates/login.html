@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}Login - Smart Attendance System{% endblock %}
+
+{% block head %}
+<style>
+    .login-container {
+        min-height: calc(100vh - 56px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .login-card {
+        box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        border-radius: 15px;
+        overflow: hidden;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-4">
+        <div class="card">
+            <div class="card-header text-center">
+                <h4><i class="fas fa-user-lock me-2"></i>Login</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="username" name="username" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" name="password" required>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-sign-in-alt me-2"></i>Login with Password
+                        </button>
+                    </div>
+                </form>
+                
+                <hr class="my-3">
+                
+                <!-- Biometric Login Option -->
+                <div class="biometric-option d-grid mb-2">
+                    <button type="button" id="biometric-login-btn" class="btn btn-success">
+                        <i class="fas fa-fingerprint me-2"></i>Login with Fingerprint/Biometric
+                    </button>
+                </div>
+                
+                <!-- Status container for biometric login -->
+                <div id="login-status" class="d-none"></div>
+            </div>
+            <div class="card-footer text-center text-muted">
+                <small><i class="fas fa-map-marker-alt me-1"></i>Location verification required - College premises only</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/webauthn.js') }}"></script>
+<script>
+// Initialize WebAuthn manager and biometric login when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof WebAuthnManager !== 'undefined') {
+        window.webauthnManager = new WebAuthnManager();
+        
+        // Handle biometric login button
+        const biometricLoginBtn = document.getElementById('biometric-login-btn');
+        if (biometricLoginBtn) {
+            biometricLoginBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                handleBiometricLogin();
+            });
+        }
+    }
+});
+
+async function handleBiometricLogin() {
+    const biometricBtn = document.getElementById('biometric-login-btn');
+    const usernameInput = document.getElementById('username');
+    const loginStatus = document.getElementById('login-status') || createLoginStatusDiv();
+    
+    try {
+        // Check if username is provided
+        const username = usernameInput.value.trim();
+        if (!username) {
+            loginStatus.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>Please enter your username first';
+            loginStatus.className = 'alert alert-warning mt-3';
+            loginStatus.style.display = 'block';
+            return;
+        }
+        
+        biometricBtn.disabled = true;
+        biometricBtn.innerHTML = '<i class="fas fa-fingerprint me-2"></i>Starting authentication...';
+        
+        // Begin biometric authentication
+        const beginResponse = await fetch('/api/webauthn/authenticate/begin', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({username: username})
+        });
+        
+        if (!beginResponse.ok) {
+            throw new Error('Failed to start biometric authentication');
+        }
+        
+        const options = await beginResponse.json();
+        
+        // Show fingerprint prompt
+        loginStatus.innerHTML = '<i class="fas fa-fingerprint me-2"></i><strong>Please use your fingerprint now</strong>';
+        loginStatus.className = 'alert alert-info mt-3';
+        loginStatus.style.display = 'block';
+        biometricBtn.innerHTML = '<i class="fas fa-fingerprint me-2"></i>Touch fingerprint sensor...';
+        
+        // Convert options for WebAuthn API
+        const publicKeyCredentialRequestOptions = {
+            challenge: window.webauthnManager.base64ToArrayBuffer(options.challenge),
+            allowCredentials: options.allowCredentials?.map(cred => ({
+                id: window.webauthnManager.base64ToArrayBuffer(cred.id),
+                type: cred.type
+            })) || [],
+            timeout: options.timeout,
+            userVerification: options.userVerification
+        };
+        
+        // Get credential
+        const credential = await navigator.credentials.get({
+            publicKey: publicKeyCredentialRequestOptions
+        });
+        
+        // Complete authentication
+        const completeResponse = await fetch('/api/webauthn/authenticate/complete', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                id: credential.id,
+                rawId: window.webauthnManager.arrayBufferToBase64(credential.rawId),
+                response: {
+                    authenticatorData: window.webauthnManager.arrayBufferToBase64(credential.response.authenticatorData),
+                    clientDataJSON: window.webauthnManager.arrayBufferToBase64(credential.response.clientDataJSON),
+                    signature: window.webauthnManager.arrayBufferToBase64(credential.response.signature)
+                },
+                type: credential.type
+            })
+        });
+        
+        if (!completeResponse.ok) {
+            throw new Error('Failed to complete biometric authentication');
+        }
+        
+        const result = await completeResponse.json();
+        
+        if (result.success) {
+            loginStatus.innerHTML = '<i class="fas fa-check-circle me-2"></i><strong>Fingerprint authentication successful!</strong>';
+            loginStatus.className = 'alert alert-success mt-3';
+            biometricBtn.innerHTML = '<i class="fas fa-check me-2"></i>Authenticated';
+            
+            // Redirect to dashboard
+            setTimeout(() => {
+                window.location.href = result.redirect;
+            }, 1500);
+        } else {
+            throw new Error('Biometric authentication failed');
+        }
+        
+    } catch (error) {
+        console.error('Biometric login error:', error);
+        loginStatus.innerHTML = `<i class="fas fa-exclamation-triangle me-2"></i>Error: ${error.message}`;
+        loginStatus.className = 'alert alert-danger mt-3';
+        biometricBtn.disabled = false;
+        biometricBtn.innerHTML = '<i class="fas fa-fingerprint me-2"></i>Login with Biometric';
+    }
+}
+
+function createLoginStatusDiv() {
+    const statusDiv = document.createElement('div');
+    statusDiv.id = 'login-status';
+    statusDiv.className = 'alert alert-info mt-3';
+    statusDiv.style.display = 'none';
+    
+    const form = document.querySelector('form');
+    if (form) {
+        form.appendChild(statusDiv);
+    }
+    
+    return statusDiv;
+}
+</script>
+{% endblock %}

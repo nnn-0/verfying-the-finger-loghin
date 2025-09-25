@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Smart Attendance System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-tachometer-alt me-2"></i>Admin Dashboard</h2>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary">
+            <div class="card-body text-center">
+                <h3><i class="fas fa-users"></i></h3>
+                <h4>{{ total_faculty }}</h4>
+                <p class="mb-0">Total Faculty</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card bg-success">
+            <div class="card-body text-center">
+                <h3><i class="fas fa-check-circle"></i></h3>
+                <h4>{{ today_attendance }}</h4>
+                <p class="mb-0">Today's Attendance</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card bg-info">
+            <div class="card-body text-center">
+                <h3><i class="fas fa-percentage"></i></h3>
+                <h4>{{ ((today_attendance / total_faculty * 100) if total_faculty > 0 else 0) | round(1) }}%</h4>
+                <p class="mb-0">Attendance Rate</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-cogs me-2"></i>Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('register_faculty') }}" class="btn btn-primary w-100">
+                            <i class="fas fa-chalkboard-teacher me-2"></i>Register Teaching Faculty
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('register_non_teaching_faculty') }}" class="btn btn-success w-100">
+                            <i class="fas fa-user-tie me-2"></i>Register Non-Teaching Faculty
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('register_worker') }}" class="btn btn-warning w-100">
+                            <i class="fas fa-hard-hat me-2"></i>Register Worker
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('generate_qr') }}" class="btn btn-secondary w-100">
+                            <i class="fas fa-qrcode me-2"></i>Generate QR Codes
+                        </a>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('send_email') }}" class="btn btn-info w-100">
+                            <i class="fas fa-envelope me-2"></i>Send Daily Report
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('send_monthly_report') }}" class="btn btn-primary w-100">
+                            <i class="fas fa-calendar-alt me-2"></i>Send Monthly Report
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <button class="btn btn-outline-secondary w-100" onclick="window.print()">
+                            <i class="fas fa-print me-2"></i>Print Report
+                        </button>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('quick_approvals') }}" class="btn btn-warning w-100">
+                            <i class="fas fa-bolt me-2"></i>Quick Approvals
+                        </a>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('send_morning_alert') }}" class="btn btn-outline-warning w-100">
+                            <i class="fas fa-bell me-2"></i>Send Morning Alert
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('send_final_report') }}" class="btn btn-outline-info w-100">
+                            <i class="fas fa-file-export me-2"></i>Send Final Report
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('location_test') }}" class="btn btn-info w-100">
+                            <i class="fas fa-map-marker-alt me-2"></i>Test GPS Location
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('download_app') }}" class="btn btn-success w-100">
+                            <i class="fas fa-download me-2"></i>Download App
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Faculty Filter -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-filter me-2"></i>Faculty Filter</h5>
+            </div>
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('admin_dashboard') }}">
+                    <div class="row">
+                        <div class="col-md-3 mb-2">
+                            <label for="staff_type" class="form-label">Staff Type</label>
+                            <select class="form-select" name="staff_type" id="staff_type">
+                                <option value="">All Staff Types</option>
+                                <option value="teaching_faculty" {% if selected_staff_type == 'teaching_faculty' %}selected{% endif %}>Teaching Faculty</option>
+                                <option value="non_teaching_faculty" {% if selected_staff_type == 'non_teaching_faculty' %}selected{% endif %}>Non-Teaching Faculty</option>
+                                <option value="worker" {% if selected_staff_type == 'worker' %}selected{% endif %}>Worker</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label for="department" class="form-label">Department</label>
+                            <select class="form-select" name="department" id="department">
+                                <option value="">All Departments</option>
+                                {% for dept in departments %}
+                                <option value="{{ dept }}" {% if selected_department == dept %}selected{% endif %}>{{ dept }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label for="branch" class="form-label">Branch</label>
+                            <select class="form-select" name="branch" id="branch">
+                                <option value="">All Branches</option>
+                                {% for br in branches %}
+                                <option value="{{ br }}" {% if selected_branch == br %}selected{% endif %}>{{ br }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label class="form-label">&nbsp;</label>
+                            <div>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-search me-2"></i>Filter
+                                </button>
+                                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+                                    <i class="fas fa-times me-2"></i>Clear
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Faculty List -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-users me-2"></i>Faculty List</h5>
+            </div>
+            <div class="card-body">
+                {% if faculty_list %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Photo</th>
+                                <th>Name</th>
+                                <th>Username</th>
+                                <th>Type</th>
+                                <th>Department</th>
+                                <th>Branch</th>
+                                <th>Face Registered</th>
+                                <th>Last Attendance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for faculty in faculty_list %}
+                            <tr>
+                                <td>
+                                    {% if faculty.photo_filename %}
+                                    <img src="{{ url_for('static', filename='photos/' + faculty.photo_filename) }}" 
+                                         alt="{{ faculty.full_name }}" class="rounded-circle" width="40" height="40">
+                                    {% else %}
+                                    <div class="bg-secondary rounded-circle d-flex align-items-center justify-content-center" 
+                                         style="width: 40px; height: 40px; color: white;">
+                                        <i class="fas fa-user"></i>
+                                    </div>
+                                    {% endif %}
+                                </td>
+                                <td>{{ faculty.full_name or faculty.username }}</td>
+                                <td>{{ faculty.username }}</td>
+                                <td>
+                                    {% if faculty.staff_type == 'teaching_faculty' %}
+                                    <span class="badge bg-primary">Teaching Faculty</span>
+                                    {% elif faculty.staff_type == 'non_teaching_faculty' %}
+                                    <span class="badge bg-success">Non-Teaching Faculty</span>
+                                    {% elif faculty.staff_type == 'laborer' %}
+                                    <span class="badge bg-warning">Laborer</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Faculty</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ faculty.department or 'N/A' }}</td>
+                                <td>{{ faculty.branch or 'N/A' }}</td>
+                                <td>
+                                    {% if faculty.face_encoding %}
+                                    <span class="badge bg-success">Yes</span>
+                                    {% else %}
+                                    <span class="badge bg-warning">No</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if faculty.last_attendance %}
+                                    {{ faculty.last_attendance.strftime('%d %b %Y') }}
+                                    {% else %}
+                                    <span class="text-muted">Never</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted">
+                    <i class="fas fa-users fa-3x mb-3"></i>
+                    <p>No faculty members found matching the filter criteria.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Attendance -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-clock me-2"></i>Today's Attendance</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_attendances %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Faculty Name</th>
+                                <th>Username</th>
+                                <th>Department</th>
+                                <th>Branch</th>
+                                <th>Scan Time</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for attendance, user in recent_attendances %}
+                            <tr>
+                                <td>{{ user.full_name or user.username }}</td>
+                                <td>{{ user.username }}</td>
+                                <td>{{ user.department or 'N/A' }}</td>
+                                <td>{{ user.branch or 'N/A' }}</td>
+                                <td>
+                                    {% if attendance.scan_time_ist %}
+                                    {{ attendance.scan_time_ist.strftime('%I:%M %p') }} IST
+                                    {% else %}
+                                    {{ attendance.scan_time.strftime('%I:%M %p') }} IST
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-success">Present</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted">
+                    <i class="fas fa-info-circle fa-3x mb-3"></i>
+                    <p>No attendance records for today yet.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
